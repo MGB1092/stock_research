@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>증권사 리포트 모음</title>
+<meta name="theme-color" content="#0B1220" />
+<style>
+  html, body { margin: 0; padding: 0; background: #0B1220; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  #root { min-height: 100vh; }
+  input:focus { outline: none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo, useCallback } = React;
+
+// ---------------- Inline icons (no external deps) ----------------
+const IconBase = ({ children, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={style}>
+    {children}
+  </svg>
+);
+const Search = (p) => <IconBase {...p}><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></IconBase>;
+const TrendingUp = (p) => <IconBase {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17" /><polyline points="16 7 22 7 22 13" /></IconBase>;
+const TrendingDown = (p) => <IconBase {...p}><polyline points="22 17 13.5 8.5 8.5 13.5 2 7" /><polyline points="16 17 22 17 22 11" /></IconBase>;
+const Minus = (p) => <IconBase {...p}><line x1="5" y1="12" x2="19" y2="12" /></IconBase>;
+const ExternalLink = (p) => <IconBase {...p}><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></IconBase>;
+const SlidersHorizontal = (p) => <IconBase {...p}><line x1="21" y1="4" x2="14" y2="4" /><line x1="10" y1="4" x2="3" y2="4" /><line x1="21" y1="12" x2="12" y2="12" /><line x1="8" y1="12" x2="3" y2="12" /><line x1="21" y1="20" x2="16" y2="20" /><line x1="12" y1="20" x2="3" y2="20" /><line x1="14" y1="2" x2="14" y2="6" /><line x1="8" y1="10" x2="8" y2="14" /><line x1="16" y1="18" x2="16" y2="22" /></IconBase>;
+const XIcon = (p) => <IconBase {...p}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></IconBase>;
+const RefreshCw = (p) => <IconBase {...p}><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" /><path d="M16 16h5v5" /></IconBase>;
+const Wifi = (p) => <IconBase {...p}><path d="M5 13a10 10 0 0 1 14 0" /><path d="M8.5 16.5a5 5 0 0 1 7 0" /><line x1="12" y1="20" x2="12.01" y2="20" /></IconBase>;
+const WifiOff = (p) => <IconBase {...p}><line x1="2" y1="2" x2="22" y2="22" /><path d="M8.5 16.5a5 5 0 0 1 7 0" /><path d="M2 8.82a15 15 0 0 1 4.17-2.65" /><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76" /><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68" /><path d="M5 13a10 10 0 0 1 5.24-2.76" /><line x1="12" y1="20" x2="12.01" y2="20" /></IconBase>;
+const ChevronRight = (p) => <IconBase {...p}><polyline points="9 18 15 12 9 6" /></IconBase>;
+
+// ---------------- Mock data (네이버 금융 리서치 스타일) ----------------
+const REPORTS = [
+  { id: 1, stock: "삼성전자", ticker: "005930", broker: "하나증권", analyst: "김선우", date: "2026-07-10", title: "반도체 업황 점검: HBM4 전환기의 승자", target: 105000, current: 88400, opinion: "매수", category: "종목분석" },
+  { id: 2, stock: "SK하이닉스", ticker: "000660", broker: "미래에셋증권", analyst: "박정우", date: "2026-07-09", title: "HBM 공급 부족 지속, 2026년 하반기 실적 상향", target: 298000, current: 251000, opinion: "매수", category: "종목분석" },
+  { id: 3, stock: "NAVER", ticker: "035420", broker: "신한투자증권", analyst: "이수현", date: "2026-07-09", title: "AI 검색 개편 효과, 광고 매출 반등 신호", target: 246000, current: 219500, opinion: "매수", category: "종목분석" },
+  { id: 4, stock: "카카오", ticker: "035720", broker: "KB증권", analyst: "정민재", date: "2026-07-08", title: "톡비즈 회복 지연, 눈높이 하향 조정", target: 41000, current: 43200, opinion: "중립", category: "종목분석" },
+  { id: 5, stock: "LG에너지솔루션", ticker: "373220", broker: "한국투자증권", analyst: "최윤아", date: "2026-07-08", title: "북미 ESS向 수주 확대, 하반기 가동률 개선", target: 412000, current: 358000, opinion: "매수", category: "종목분석" },
+  { id: 6, stock: "현대차", ticker: "005380", broker: "대신증권", analyst: "오세훈", date: "2026-07-07", title: "관세 리스크 선반영, 밸류에이션 매력 부각", target: 268000, current: 231000, opinion: "매수", category: "종목분석" },
+  { id: 7, stock: "셀트리온", ticker: "068270", broker: "삼성증권", analyst: "한지민", date: "2026-07-07", title: "바이오시밀러 미국 점유율 확대, 목표가 유지", target: 198000, current: 176500, opinion: "매수", category: "종목분석" },
+  { id: 8, stock: "POSCO홀딩스", ticker: "005490", broker: "NH투자증권", analyst: "강태윤", date: "2026-07-06", title: "철강 업황 둔화, 이차전지 소재 성장으로 방어", target: 385000, current: 401000, opinion: "중립", category: "종목분석" },
+  { id: 9, stock: "삼성바이오로직스", ticker: "207940", broker: "하나증권", analyst: "김선우", date: "2026-07-06", title: "5공장 가동 시작, CDMO 수주 잔고 사상 최대", target: 1150000, current: 998000, opinion: "매수", category: "종목분석" },
+  { id: 10, stock: "크래프톤", ticker: "259960", broker: "메리츠증권", analyst: "윤도현", date: "2026-07-03", title: "배틀그라운드 IP 확장, 인도 시장 성과 가시화", target: 512000, current: 447000, opinion: "매수", category: "종목분석" },
+  { id: 11, stock: "SK하이닉스", ticker: "000660", broker: "삼성증권", analyst: "한지민", date: "2026-07-03", title: "CXMT 추격 우려 vs 기술 격차, 점검 포인트", target: 285000, current: 251000, opinion: "매수", category: "산업분석" },
+  { id: 12, stock: "삼성전자", ticker: "005930", broker: "신한투자증권", analyst: "이수현", date: "2026-07-02", title: "파운드리 수율 개선 지연, 목표가 소폭 하향", target: 92000, current: 88400, opinion: "매수", category: "종목분석" },
+  { id: 13, stock: "NAVER", ticker: "035420", broker: "미래에셋증권", analyst: "박정우", date: "2026-07-01", title: "클로바X 유료화 초기 반응 양호", target: 238000, current: 219500, opinion: "매수", category: "종목분석" },
+  { id: 14, stock: "현대차", ticker: "005380", broker: "KB증권", analyst: "정민재", date: "2026-06-30", title: "미국 전기차 수요 둔화, 하이브리드 믹스로 대응", target: 255000, current: 231000, opinion: "중립", category: "종목분석" },
+  { id: 15, stock: "카카오", ticker: "035720", broker: "한국투자증권", analyst: "최윤아", date: "2026-06-29", title: "카카오페이 분사 이후 지배구조 재평가 필요", target: 39000, current: 43200, opinion: "매도", category: "종목분석" },
+  { id: 16, stock: "LG에너지솔루션", ticker: "373220", broker: "대신증권", analyst: "오세훈", date: "2026-06-29", title: "전기차 캐즘 완화 조짐, 미국 IRA 세액공제 변수", target: 398000, current: 358000, opinion: "매수", category: "산업분석" },
+  { id: 17, stock: "POSCO홀딩스", ticker: "005490", broker: "하나증권", analyst: "김선우", date: "2026-06-27", title: "중국 철강 감산 발표, 업황 바닥 통과 기대", target: 410000, current: 401000, opinion: "매수", category: "종목분석" },
+  { id: 18, stock: "셀트리온", ticker: "068270", broker: "NH투자증권", analyst: "강태윤", date: "2026-06-26", title: "짐펜트라 미국 처방 데이터 긍정적", target: 205000, current: 176500, opinion: "매수", category: "종목분석" },
+  { id: 19, stock: "크래프톤", ticker: "259960", broker: "삼성증권", analyst: "한지민", date: "2026-06-25", title: "신작 파이프라인 부재, 밸류에이션 부담", target: 460000, current: 447000, opinion: "중립", category: "종목분석" },
+  { id: 20, stock: "삼성바이오로직스", ticker: "207940", broker: "메리츠증권", analyst: "윤도현", date: "2026-06-24", title: "ADC 위탁생산 신규 계약 체결", target: 1180000, current: 998000, opinion: "매수", category: "종목분석" },
+];
+
+const OPINION_STYLE = {
+  "매수": { color: "#5EEAD4", bg: "rgba(94,234,212,0.12)", icon: TrendingUp },
+  "중립": { color: "#D4AF37", bg: "rgba(212,175,55,0.12)", icon: Minus },
+  "매도": { color: "#F87171", bg: "rgba(248,113,113,0.12)", icon: TrendingDown },
+};
+
+function formatWon(n) { return n.toLocaleString("ko-KR"); }
+function upsidePct(target, current) { return (((target - current) / current) * 100).toFixed(1); }
+function normalizeDate(d) {
+  if (!d) return "1970-01-01";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  const m = d.match(/(\d{2})\.(\d{2})\.(\d{2})/);
+  if (m) return `20${m[1]}-${m[2]}-${m[3]}`;
+  return d;
+}
+function shortDate(d) {
+  const n = normalizeDate(d);
+  const parts = n.split("-");
+  return parts.length === 3 ? `${parts[0].slice(2)}.${parts[1]}.${parts[2]}` : d;
+}
+
+function StockReportDashboardMobile() {
+  const [query, setQuery] = useState("");
+  const [brokerFilter, setBrokerFilter] = useState("전체");
+  const [opinionFilter, setOpinionFilter] = useState("전체");
+  const [sortBy, setSortBy] = useState("date");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const [workerUrl, setWorkerUrl] = useState("");
+  const [liveReports, setLiveReports] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
+  const [isLive, setIsLive] = useState(false);
+
+  const fetchLiveReports = useCallback(async () => {
+    if (!workerUrl.trim()) { setFetchError("먼저 Worker 프록시 주소를 입력해 주세요."); return; }
+    setLoading(true); setFetchError(null);
+    try {
+      const base = workerUrl.trim().replace(/\/$/, "");
+      const res = await fetch(`${base}/?category=company_list&page=1`);
+      if (!res.ok) throw new Error(`요청 실패 (status ${res.status})`);
+      const data = await res.json();
+      if (!data.reports || data.reports.length === 0) {
+        throw new Error("리포트를 찾지 못했어요. 페이지 구조가 바뀌었을 수 있어요.");
+      }
+      const normalized = data.reports.map((r, i) => ({
+        id: `live-${i}`, stock: r.stock || "종목명 미상", ticker: r.ticker || "-",
+        broker: r.broker || "-", analyst: null, date: r.date || "-",
+        title: r.title || "(제목 없음)", target: null, current: null,
+        opinion: null, category: "종목분석", link: r.link,
+      }));
+      setLiveReports(normalized); setIsLive(true); setSettingsOpen(false);
+    } catch (err) {
+      setFetchError(err.message || "데이터를 불러오지 못했습니다."); setIsLive(false);
+    } finally { setLoading(false); }
+  }, [workerUrl]);
+
+  const dataSource = isLive && liveReports ? liveReports : REPORTS;
+  const brokers = useMemo(() => ["전체", ...Array.from(new Set(dataSource.map((r) => r.broker)))], [dataSource]);
+  const opinionChips = ["전체", "매수", "중립", "매도"];
+
+  const filtered = useMemo(() => {
+    let list = dataSource.filter((r) => {
+      const matchesQuery = query.trim() === "" || r.stock.includes(query) || r.title.includes(query) || r.broker.includes(query);
+      const matchesBroker = brokerFilter === "전체" || r.broker === brokerFilter;
+      const matchesOpinion = opinionFilter === "전체" || r.opinion === opinionFilter;
+      return matchesQuery && matchesBroker && matchesOpinion;
+    });
+    if (sortBy === "date") {
+      list = list.sort((a, b) => new Date(normalizeDate(b.date)) - new Date(normalizeDate(a.date)));
+    } else if (sortBy === "upside") {
+      list = list.sort((a, b) => {
+        const ua = a.target && a.current ? Number(upsidePct(a.target, a.current)) : -Infinity;
+        const ub = b.target && b.current ? Number(upsidePct(b.target, b.current)) : -Infinity;
+        return ub - ua;
+      });
+    } else if (sortBy === "stock") {
+      list = list.sort((a, b) => a.stock.localeCompare(b.stock, "ko"));
+    }
+    return list;
+  }, [dataSource, query, brokerFilter, opinionFilter, sortBy]);
+
+  const activeFilterCount = (brokerFilter !== "전체" ? 1 : 0) + (sortBy !== "date" ? 1 : 0);
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0B1220", color: "#E7ECF5", fontFamily: "'Pretendard','Apple SD Gothic Neo','Malgun Gothic',-apple-system,sans-serif" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 20, background: "rgba(11,18,32,0.92)", backdropFilter: "blur(8px)", borderBottom: "1px solid #1F2A44", padding: "14px 16px 12px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
+          <div>
+            <div style={{ fontSize: "10.5px", letterSpacing: "0.12em", color: "#D4AF37", fontFamily: "'IBM Plex Mono', monospace", marginBottom: "3px" }}>NAVER RESEARCH</div>
+            <h1 style={{ fontSize: "20px", fontWeight: 700, margin: 0, letterSpacing: "-0.02em" }}>증권사 리포트</h1>
+          </div>
+          <button onClick={() => setSettingsOpen(true)} style={{ display: "flex", alignItems: "center", gap: "5px", background: isLive ? "rgba(94,234,212,0.12)" : "#131B2E", border: `1px solid ${isLive ? "rgba(94,234,212,0.3)" : "#1F2A44"}`, borderRadius: "999px", padding: "7px 12px", color: isLive ? "#5EEAD4" : "#8A95AB", fontSize: "12px", fontWeight: 600, minHeight: "36px" }}>
+            {isLive ? <Wifi size={13} /> : <WifiOff size={13} />}
+            {isLive ? "실시간" : "샘플"}
+          </button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", background: "#131B2E", border: "1px solid #1F2A44", borderRadius: "12px", padding: "11px 14px", gap: "8px", marginBottom: "10px" }}>
+          <Search size={16} color="#8A95AB" style={{ flexShrink: 0 }} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="종목명, 증권사 검색" style={{ background: "transparent", border: "none", outline: "none", color: "#E7ECF5", fontSize: "15px", width: "100%" }} />
+        </div>
+        <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "2px" }}>
+          {opinionChips.map((op) => {
+            const active = opinionFilter === op;
+            const c = op !== "전체" ? OPINION_STYLE[op].color : "#E7ECF5";
+            return (
+              <button key={op} onClick={() => setOpinionFilter(op)} style={{ flexShrink: 0, padding: "8px 14px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, minHeight: "36px", border: active ? `1px solid ${c}` : "1px solid #1F2A44", background: active ? (op !== "전체" ? OPINION_STYLE[op].bg : "rgba(231,236,245,0.08)") : "#131B2E", color: active ? c : "#8A95AB" }}>
+                {op}
+              </button>
+            );
+          })}
+          <button onClick={() => setSheetOpen(true)} style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: "6px", padding: "8px 14px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, minHeight: "36px", border: "1px solid #1F2A44", background: "#131B2E", color: "#E7ECF5" }}>
+            <SlidersHorizontal size={13} />
+            필터
+            {activeFilterCount > 0 && (
+              <span style={{ background: "#D4AF37", color: "#0B1220", borderRadius: "999px", fontSize: "10px", minWidth: "16px", height: "16px", display: "inline-flex", alignItems: "center", justifyContent: "center", padding: "0 4px" }}>{activeFilterCount}</span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      <div style={{ padding: "14px 16px 4px", fontSize: "12.5px", color: "#5A6478" }}>{filtered.length}건의 리포트</div>
+
+      <div style={{ padding: "8px 12px 24px", display: "flex", flexDirection: "column", gap: "8px" }}>
+        {filtered.map((r) => {
+          const hasRating = Boolean(r.opinion && r.target && r.current);
+          const style = hasRating ? OPINION_STYLE[r.opinion] : null;
+          const Icon = style ? style.icon : null;
+          const upside = hasRating ? upsidePct(r.target, r.current) : null;
+
+          const CardInner = (
+            <React.Fragment>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "7px", flexWrap: "wrap", minWidth: 0 }}>
+                  <span style={{ fontWeight: 700, fontSize: "15px" }}>{r.stock}</span>
+                  <span style={{ fontSize: "10.5px", color: "#5A6478", fontFamily: "'IBM Plex Mono', monospace" }}>{r.ticker}</span>
+                </div>
+                {hasRating ? (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: style.bg, color: style.color, fontSize: "11.5px", fontWeight: 700, padding: "3px 9px", borderRadius: "999px", flexShrink: 0 }}>
+                    <Icon size={11} />{r.opinion}
+                  </span>
+                ) : (
+                  r.link && <ChevronRight size={16} color="#5A6478" style={{ flexShrink: 0, marginTop: "2px" }} />
+                )}
+              </div>
+              <div style={{ fontSize: "14px", margin: "6px 0 8px", lineHeight: 1.45 }}>{r.title}</div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "10px" }}>
+                <div style={{ fontSize: "12px", color: "#8A95AB", display: "flex", flexDirection: "column", gap: "2px" }}>
+                  <span>{r.broker}{r.analyst ? ` · ${r.analyst}` : ""}</span>
+                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: "#5A6478" }}>{shortDate(r.date)}</span>
+                </div>
+                {hasRating && (
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: "14px", fontWeight: 700 }}>{formatWon(r.target)}원</div>
+                    <div style={{ fontSize: "11.5px", fontFamily: "'IBM Plex Mono', monospace", color: upside >= 0 ? "#5EEAD4" : "#F87171" }}>{upside >= 0 ? "+" : ""}{upside}%</div>
+                  </div>
+                )}
+              </div>
+            </React.Fragment>
+          );
+
+          const cardStyle = { display: "block", width: "100%", textAlign: "left", background: "#131B2E", border: "1px solid #1F2A44", borderRadius: "14px", padding: "14px 16px", textDecoration: "none", color: "inherit" };
+
+          return !hasRating && r.link ? (
+            <a key={r.id} href={r.link} target="_blank" rel="noopener noreferrer" style={cardStyle}>{CardInner}</a>
+          ) : (
+            <div key={r.id} style={cardStyle}>{CardInner}</div>
+          );
+        })}
+        {filtered.length === 0 && (
+          <div style={{ textAlign: "center", padding: "60px 0", color: "#5A6478", fontSize: "14px" }}>조건에 맞는 리포트가 없습니다.</div>
+        )}
+      </div>
+
+      {sheetOpen && (
+        <BottomSheet onClose={() => setSheetOpen(false)} title="필터 및 정렬">
+          <FieldLabel>정렬</FieldLabel>
+          <ChipRow options={[{ value: "date", label: "최신순" }, { value: "upside", label: "상승여력순" }, { value: "stock", label: "종목명순" }]} value={sortBy} onChange={setSortBy} />
+          <FieldLabel style={{ marginTop: "20px" }}>증권사</FieldLabel>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            {brokers.map((b) => {
+              const active = brokerFilter === b;
+              return (
+                <button key={b} onClick={() => setBrokerFilter(b)} style={{ padding: "9px 14px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, minHeight: "38px", border: active ? "1px solid #D4AF37" : "1px solid #1F2A44", background: active ? "rgba(212,175,55,0.12)" : "#0B1220", color: active ? "#D4AF37" : "#8A95AB" }}>{b}</button>
+              );
+            })}
+          </div>
+          <button onClick={() => setSheetOpen(false)} style={{ marginTop: "24px", width: "100%", background: "#D4AF37", color: "#0B1220", border: "none", borderRadius: "12px", padding: "14px", fontSize: "15px", fontWeight: 700, minHeight: "48px" }}>적용</button>
+        </BottomSheet>
+      )}
+
+      {settingsOpen && (
+        <BottomSheet onClose={() => setSettingsOpen(false)} title="실시간 데이터 연결">
+          <p style={{ fontSize: "13px", color: "#8A95AB", lineHeight: 1.6, margin: "0 0 16px" }}>배포한 Cloudflare Worker 프록시 주소를 입력하면 네이버 금융 리서치의 실제 리포트 목록을 불러옵니다.</p>
+          <input value={workerUrl} onChange={(e) => setWorkerUrl(e.target.value)} placeholder="https://naver-research-proxy.xxx.workers.dev" style={{ width: "100%", background: "#0B1220", border: "1px solid #1F2A44", borderRadius: "10px", padding: "13px 14px", color: "#E7ECF5", fontSize: "13.5px", outline: "none", fontFamily: "'IBM Plex Mono', monospace", boxSizing: "border-box", marginBottom: "10px" }} />
+          {fetchError && <div style={{ fontSize: "12.5px", color: "#F87171", marginBottom: "10px" }}>{fetchError}</div>}
+          <button onClick={fetchLiveReports} disabled={loading} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", background: loading ? "#1F2A44" : "#D4AF37", color: loading ? "#8A95AB" : "#0B1220", border: "none", borderRadius: "12px", padding: "14px", fontSize: "15px", fontWeight: 700, minHeight: "48px", marginBottom: "10px" }}>
+            <RefreshCw size={15} style={loading ? { animation: "spin 1s linear infinite" } : {}} />
+            {loading ? "불러오는 중…" : "실시간 데이터 불러오기"}
+          </button>
+          {isLive && (
+            <button onClick={() => { setIsLive(false); setFetchError(null); setSettingsOpen(false); }} style={{ width: "100%", background: "transparent", border: "1px solid #1F2A44", borderRadius: "12px", padding: "13px", fontSize: "14px", color: "#8A95AB", minHeight: "46px" }}>샘플 데이터로 되돌리기</button>
+          )}
+        </BottomSheet>
+      )}
+    </div>
+  );
+}
+
+function FieldLabel({ children, style }) {
+  return <div style={{ fontSize: "12px", color: "#5A6478", fontWeight: 600, marginBottom: "10px", ...style }}>{children}</div>;
+}
+function ChipRow({ options, value, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      {options.map((opt) => {
+        const active = value === opt.value;
+        return (
+          <button key={opt.value} onClick={() => onChange(opt.value)} style={{ padding: "9px 14px", borderRadius: "999px", fontSize: "13px", fontWeight: 600, minHeight: "38px", border: active ? "1px solid #5EEAD4" : "1px solid #1F2A44", background: active ? "rgba(94,234,212,0.12)" : "#0B1220", color: active ? "#5EEAD4" : "#8A95AB" }}>{opt.label}</button>
+        );
+      })}
+    </div>
+  );
+}
+function BottomSheet({ children, onClose, title }) {
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", alignItems: "flex-end" }}>
+      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)" }} />
+      <div style={{ position: "relative", width: "100%", maxHeight: "82vh", overflowY: "auto", background: "#131B2E", borderTop: "1px solid #1F2A44", borderTopLeftRadius: "20px", borderTopRightRadius: "20px", padding: "10px 18px calc(20px + env(safe-area-inset-bottom))" }}>
+        <div style={{ width: "36px", height: "4px", borderRadius: "999px", background: "#2A3651", margin: "6px auto 14px" }} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "18px" }}>
+          <h2 style={{ fontSize: "17px", fontWeight: 700, margin: 0 }}>{title}</h2>
+          <button onClick={onClose} style={{ background: "#0B1220", border: "1px solid #1F2A44", borderRadius: "999px", width: "32px", height: "32px", display: "flex", alignItems: "center", justifyContent: "center", color: "#8A95AB" }}>
+            <XIcon size={16} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<StockReportDashboardMobile />);
+</script>
+</body>
+</html>
